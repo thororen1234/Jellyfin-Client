@@ -283,16 +283,18 @@ impl Desktop {
             .into_any_element()
     }
 
-    pub(super) fn change_scale(&mut self, delta: i16, cx: &mut Context<Self>) {
-        let current = self.store.get().ui.scale.clamp(75, 200);
-        let next = if delta == 0 {
-            100
-        } else {
-            current.saturating_add_signed(delta).clamp(75, 200)
-        };
-        self.store.update(|s| s.ui.scale = next);
-        Theme::update(cx, |theme| theme.font_size = px(0.16 * f32::from(next)));
-        cx.refresh_windows();
+    pub(super) fn change_scale(&mut self, delta: i16, window: &Window, cx: &mut Context<Self>) {
+        self.store.update(|s| {
+            let current = interface_scale(&s.ui, window.viewport_size());
+            s.ui.scale = if delta == 0 {
+                100
+            } else {
+                current.saturating_add_signed(delta).clamp(75, 200)
+            };
+            s.ui.auto_scale = false;
+        });
+        apply_scale(&self.store.get().ui, window, cx);
+        cx.notify();
     }
 
     pub(super) fn artwork(&self, url: String) -> Option<Arc<Image>> {
@@ -2218,7 +2220,7 @@ impl Render for Desktop {
                         _ => None,
                     };
                     if let Some(delta) = step {
-                        app.change_scale(delta, cx);
+                        app.change_scale(delta, window, cx);
                         cx.stop_propagation();
                         return;
                     }

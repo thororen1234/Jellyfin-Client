@@ -78,7 +78,7 @@ pub const APP_SETTINGS: [&str; 38] = [
     "screensaver_library",
 ];
 /// Settings that stay on this computer.
-pub const LOCAL_SETTINGS: [&str; 29] = [
+pub const LOCAL_SETTINGS: [&str; 30] = [
     "device_id",
     "device_name",
     "servers",
@@ -101,6 +101,7 @@ pub const LOCAL_SETTINGS: [&str; 29] = [
     "muted",
     "use_mpv_config",
     "discord_presence",
+    "auto_scale",
     "scale",
     "media_columns",
     "window",
@@ -363,6 +364,7 @@ pub enum Placement {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ui {
+    pub auto_scale: bool,
     pub scale: u16,
     pub episode_list: bool,
     pub year_alignment: String,
@@ -414,6 +416,7 @@ pub struct Ui {
 impl Default for Ui {
     fn default() -> Self {
         Self {
+            auto_scale: true,
             scale: 100,
             episode_list: false,
             year_alignment: "Left".into(),
@@ -628,6 +631,11 @@ fn parse(text: &str) -> Option<(Settings, bool)> {
     {
         playback.entry("seek_backward").or_insert(back);
     }
+    if let Some(ui) = value.get_mut("ui").and_then(Value::as_object_mut)
+        && let Some(scale) = ui.get("scale").and_then(Value::as_u64)
+    {
+        ui.entry("auto_scale").or_insert(Value::Bool(scale == 100));
+    }
     if let Ok(settings) = Settings::deserialize(&value) {
         return Some((settings, false));
     }
@@ -796,6 +804,18 @@ mod tests {
                 "{listed} has to be the name of one setting, see docs/architecture.md"
             );
         }
+    }
+
+    #[test]
+    fn automatic_scale_preserves_manual_choices() {
+        let (default, _) = parse(r#"{"ui":{"scale":100}}"#).unwrap();
+        assert!(default.ui.auto_scale);
+        let (mut custom, _) = parse(r#"{"ui":{"scale":130}}"#).unwrap();
+        assert!(!custom.ui.auto_scale);
+        custom.ui.auto_scale = true;
+        let (saved, _) = parse(&serde_json::to_string(&custom).unwrap()).unwrap();
+        assert!(saved.ui.auto_scale);
+        assert_eq!(saved.ui.scale, 130);
     }
 
     #[test]

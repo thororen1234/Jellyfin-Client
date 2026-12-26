@@ -12,7 +12,9 @@ To add your own, use **Local themes > Open folder**, add a CSS file and select R
 .videoOsdBottom { background-color: #181926dc; }
 ```
 
-**Themes > Appearance** sets the interface scale and overrides the background, header, accent and text colors. Overrides are saved per variant and win over the theme's CSS. Ctrl with + or - changes the scale and Ctrl+0 resets it.
+Under **Themes > Appearance**, **Auto** scales the interface to fit the window. Turn it off to restore your last manual scale. Ctrl with + or - switches to manual scaling from the current size. Ctrl+0 sets it to 100%. Each device keeps its own scale.
+
+You can also override the background, header, accent and text colors. Overrides are saved per variant and win over the theme's CSS.
 
 ## Supported CSS
 

@@ -3,6 +3,7 @@ use gpui_kit::{
     component::{
         color_picker::{ColorPickerEvent, ColorPickerState, ColorSelect},
         input::{Textarea, TextareaState},
+        switch::Switch,
     },
     prelude::*,
     *,
@@ -481,7 +482,7 @@ impl Styles {
         let mut sections = Vec::new();
         let mut preview = None;
         if self.selected == "appearance" {
-            let scale = settings.ui.scale.clamp(75, 200);
+            let scale = super::interface_scale(&settings.ui, window.viewport_size());
             pane = pane.child(heading).child(
                 div()
                     .flex()
@@ -491,22 +492,32 @@ impl Styles {
                     .mb_5()
                     .child(div().flex_1().min_w(rems(7.)).child("Interface scale"))
                     .child(
+                        Switch::new("auto-scale")
+                            .label("Auto")
+                            .checked(settings.ui.auto_scale)
+                            .on_click(cx.listener(|app, auto, window, cx| {
+                                app.store.update(|s| s.ui.auto_scale = *auto);
+                                super::apply_scale(&app.store.get().ui, window, cx);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_2()
                             .child(
                                 super::ui::button("smaller", "-")
-                                    .on_click(cx.listener(|app, _, _, cx| app.change_scale(-10, cx))),
+                                    .on_click(cx.listener(|app, _, window, cx| app.change_scale(-10, window, cx))),
                             )
                             .child(div().w(rems(3.5)).text_center().child(format!("{scale}%")))
                             .child(
                                 super::ui::button("larger", "+")
-                                    .on_click(cx.listener(|app, _, _, cx| app.change_scale(10, cx))),
+                                    .on_click(cx.listener(|app, _, window, cx| app.change_scale(10, window, cx))),
                             )
                             .child(
                                 super::ui::button("reset-scale", "Reset")
-                                    .on_click(cx.listener(|app, _, _, cx| app.change_scale(0, cx))),
+                                    .on_click(cx.listener(|app, _, window, cx| app.change_scale(0, window, cx))),
                             ),
                     ),
             );

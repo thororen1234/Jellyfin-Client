@@ -50,7 +50,7 @@ use jfc_core::{
     api::{Client, FoundServer, Item, Relay, Session},
     mpv::{AudioDevice, Load, Player, PlayerOptions, SoftwareVideo},
     session::{LastPlayed, PlayOptions},
-    store::{Secret, Server, Settings, Store},
+    store::{Secret, Server, Settings, Store, Ui},
 };
 use jfc_plugins::Event;
 #[cfg(mobile)]
@@ -95,6 +95,21 @@ struct View {
 fn follow_monitor(window: &Window, settings: &Settings) {
     let monitor = Some(settings.playback.fullscreen_monitor.clone());
     window.set_fullscreen_monitor(monitor.filter(|name| !name.is_empty()));
+}
+
+fn interface_scale(ui: &Ui, viewport: Size<Pixels>) -> u16 {
+    if !ui.auto_scale {
+        return ui.scale.clamp(75, 200);
+    }
+    let fit = (viewport.width / px(1600.)).min(viewport.height / px(720.));
+    (fit.clamp(1., 2.) * 10.).round() as u16 * 10
+}
+
+fn apply_scale(ui: &Ui, window: &Window, cx: &mut App) {
+    let font_size = px(0.16 * f32::from(interface_scale(ui, window.viewport_size())));
+    if Theme::global(cx).font_size != font_size {
+        Theme::update(cx, |theme| theme.font_size = font_size);
+    }
 }
 
 fn art_image(bytes: Vec<u8>) -> Option<Arc<Image>> {
@@ -246,6 +261,11 @@ struct Desktop {
 impl Desktop {
     fn new(store: Store, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = store.get();
+        apply_scale(&settings.ui, window, cx);
+        cx.observe_window_bounds(window, |app, window, cx| {
+            apply_scale(&app.store.get().ui, window, cx);
+        })
+        .detach();
         follow_monitor(window, &settings);
         let active = settings.active().cloned();
         let password = cx.new(|cx| InputState::new(window, cx).masked(true));
@@ -1708,7 +1728,6 @@ pub fn run(app: Application) {
         if is_tv() && store.get().ui.scale == 115 {
             store.update(|s| s.ui.scale = 100);
         }
-        Theme::global_mut(cx).font_size = px(0.16 * f32::from(store.get().ui.scale.clamp(75, 200)));
         cx.set_quit_mode(QuitMode::Explicit);
         let displays = cx.primary_display().into_iter().chain(cx.displays());
         let displays: Vec<_> = displays.map(|display| display.bounds()).collect();
@@ -1744,10 +1763,28 @@ pub fn run(app: Application) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Bounds, Pixels, WindowBounds, first_bounds, point, px, saved_window, size};
+    use super::{Bounds, Pixels, Ui, WindowBounds, first_bounds, interface_scale, point, px, saved_window, size};
 
     fn bounds(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
         Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+    }
+
+    #[test]
+    fn interface_scale_fits_the_window_until_set_manually() {
+        let mut ui = Ui::default();
+        for (width, height, scale) in [
+            (390., 844., 100),
+            (1180., 760., 100),
+            (1920., 1080., 120),
+            (2560., 1440., 160),
+            (3440., 1080., 150),
+            (3840., 2160., 200),
+        ] {
+            assert_eq!(interface_scale(&ui, size(px(width), px(height))), scale);
+        }
+        ui.auto_scale = false;
+        ui.scale = 90;
+        assert_eq!(interface_scale(&ui, size(px(3840.), px(2160.))), 90);
     }
 
     #[test]
